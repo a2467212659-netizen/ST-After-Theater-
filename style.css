@@ -55,6 +55,7 @@
 
 /* v1.1.4: import UI aligned with 织幕's compact card, toolbar and theme system. */
 #at-import-dialog {
+ position:fixed!important;inset:0!important;
  --esg-bg-main:var(--SmartThemeBlurTintColor,#121212);
  --esg-bg-card:var(--SmartThemeChatTintColor,var(--SmartThemeBlurTintColor,#1e1e1e));
  --esg-bg-secondary:color-mix(in srgb,var(--SmartThemeBodyColor,#e0e0e0) 8%,var(--SmartThemeChatTintColor,#2c2c2e));
