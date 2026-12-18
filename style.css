@@ -52,3 +52,16 @@
 #at-floating-root:has(> .at-floating-window:not([hidden])) > .at-floating-ball {z-index:0;}
 @media(max-width:360px){#at-floating-root .at-floating-controls {grid-template-columns:minmax(0,1fr);}}
 @media(prefers-reduced-motion:reduce){#at-floating-root > .at-floating-ball {transition:none!important;}}
+
+/* v1.1.2: import preview */
+#at-import-dialog {box-sizing:border-box!important;width:min(92vw,560px)!important;max-width:calc(100vw - 24px)!important;max-height:84dvh!important;margin:auto!important;padding:14px!important;border:1px solid var(--SmartThemeBorderColor,currentColor);border-radius:12px;background:var(--SmartThemeBlurTintColor,#fff);color:var(--SmartThemeBodyColor,inherit);overflow:auto!important;position:fixed!important;inset:0!important;transform:none!important;}
+#at-import-dialog::backdrop {background:#0005;}
+#at-import-dialog[open] {display:flex!important;flex-direction:column;gap:10px;}
+#at-import-dialog .at-import-head {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#at-import-dialog :is(input,select) {box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;}
+#at-import-dialog .at-import-info {font-size:.85em;white-space:pre-wrap;overflow-wrap:anywhere;}
+#at-import-dialog .at-import-preview {box-sizing:border-box;min-height:60px;max-height:35dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--SmartThemeBorderColor,currentColor);border-radius:8px;padding:10px;margin:0;font:inherit;font-size:.85em;}
+#at-import-dialog .at-btn,#at-floating-root .at-floating-header .at-btn {width:auto!important;min-width:0!important;height:auto!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;padding:5px 10px!important;}
+#at-import-dialog > .at-btn {width:100%!important;}
+#at-floating-root .at-floating-header {flex-wrap:wrap;}
+#at-floating-root .at-floating-header > strong {flex:1 1 auto;}
