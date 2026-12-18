@@ -1,4 +1,4 @@
-# 余韵 · 正文后小剧场与外置组件 v1.1.1
+# 余韵 · 正文后小剧场与外置组件 v1.1.2
 
 适配目标：SillyTavern 1.19.0。安装扩展时粘贴：
 https://github.com/a2467212659-netizen/ST-After-Theater-
@@ -27,3 +27,6 @@ https://github.com/a2467212659-netizen/ST-After-Theater-
 
 ## v1.1.1
 修复悬浮窗口顶部超出可视区域：使用 visualViewport 尺寸与网格居中，不再依赖 translate 居中。窗口限制最大高度，内容可滚动。悬浮球缩小为48px，拖动后吸附最近左右边缘，记忆停靠侧及相对高度；键盘与屏幕旋转时重新计算位置。尚未实机测试。
+
+## v1.1.2 文件导入
+悬浮窗与扩展设置均提供 JSON / TXT 导入按钮。支持 UTF-8 文本、JSON 字符串、组件数组、components、prompts、entries、data.components 等结构；识别 prompt/content/text/instruction 文本字段，跳过明确禁用项。可追加至组件库、自定义任务指令或预设提示词。预览确认后追加，不覆盖现有数据，不导入 API 密钥或执行文件代码。重复名称自动编号。最多30个文件，每个2MB，单次总计500项及100万字符。并非所有第三方预设格式的完整迁移。尚未实机测试。
