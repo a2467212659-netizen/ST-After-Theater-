@@ -53,46 +53,100 @@
 @media(max-width:360px){#at-floating-root .at-floating-controls {grid-template-columns:minmax(0,1fr);}}
 @media(prefers-reduced-motion:reduce){#at-floating-root > .at-floating-ball {transition:none!important;}}
 
-/* v1.1.2: import preview */
-#at-import-dialog {box-sizing:border-box!important;width:min(92vw,560px)!important;max-width:calc(100vw - 24px)!important;max-height:84dvh!important;margin:auto!important;padding:14px!important;border:1px solid var(--SmartThemeBorderColor,currentColor);border-radius:12px;background:var(--SmartThemeBlurTintColor,#fff);color:var(--SmartThemeBodyColor,inherit);overflow:auto!important;position:fixed!important;inset:0!important;transform:none!important;}
-#at-import-dialog::backdrop {background:#0005;}
-#at-import-dialog[open] {display:flex!important;flex-direction:column;gap:10px;}
-#at-import-dialog .at-import-head {display:flex;align-items:center;justify-content:space-between;gap:8px;}
-#at-import-dialog :is(input,select) {box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;}
-#at-import-dialog .at-import-info {font-size:.85em;white-space:pre-wrap;overflow-wrap:anywhere;}
-#at-import-dialog .at-import-preview {box-sizing:border-box;min-height:60px;max-height:35dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--SmartThemeBorderColor,currentColor);border-radius:8px;padding:10px;margin:0;font:inherit;font-size:.85em;}
-#at-import-dialog .at-btn,#at-floating-root .at-floating-header .at-btn {width:auto!important;min-width:0!important;height:auto!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;padding:5px 10px!important;}
-#at-import-dialog > .at-btn {width:100%!important;}
-#at-floating-root .at-floating-header {flex-wrap:wrap;}
-#at-floating-root .at-floating-header > strong {flex:1 1 auto;}
-
-/* v1.1.3: native file picker is hidden; use a visible, accessible import card. */
+/* v1.1.4: import UI aligned with 织幕's compact card, toolbar and theme system. */
+#at-import-dialog {
+ --esg-bg-main:var(--SmartThemeBlurTintColor,#121212);
+ --esg-bg-card:var(--SmartThemeChatTintColor,var(--SmartThemeBlurTintColor,#1e1e1e));
+ --esg-bg-secondary:color-mix(in srgb,var(--SmartThemeBodyColor,#e0e0e0) 8%,var(--SmartThemeChatTintColor,#2c2c2e));
+ --esg-bg-input:color-mix(in srgb,var(--SmartThemeBodyColor,#e0e0e0) 4%,var(--SmartThemeBlurTintColor,#29292b));
+ --esg-bg-hover:color-mix(in srgb,var(--SmartThemeBodyColor,#e0e0e0) 14%,var(--SmartThemeChatTintColor,#2c2c2e));
+ --esg-text-main:var(--SmartThemeBodyColor,#e0e0e0);
+ --esg-text-muted:var(--SmartThemeEmColor,#8e8e93);
+ --esg-border:var(--SmartThemeBorderColor,#38383a);
+ --esg-primary:var(--SmartThemeQuoteColor,#0a84ff);
+ --esg-shadow:0 4px 14px var(--SmartThemeShadowColor,rgba(0,0,0,.2));
+ box-sizing:border-box!important;width:min(520px,calc(100vw - 28px))!important;max-width:calc(100vw - 24px)!important;
+ max-height:84dvh!important;margin:auto!important;padding:0!important;overflow:hidden!important;
+ border:1px solid var(--esg-border)!important;border-radius:14px!important;
+ color:var(--esg-text-main)!important;background:var(--esg-bg-card)!important;
+ box-shadow:var(--esg-shadow)!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif!important;
+ font-size:13px!important;line-height:1.35;
+}
+#at-import-dialog,#at-import-dialog * {box-sizing:border-box!important;}
+#at-import-dialog::backdrop {background:rgba(0,0,0,.42);backdrop-filter:blur(5px);}
+#at-import-dialog[open] {display:grid!important;grid-template-rows:auto minmax(0,1fr) auto;gap:0!important;}
+#at-import-dialog .at-import-head {
+ display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;
+ padding:12px 14px;border-bottom:1px solid var(--esg-border);background:var(--esg-bg-card);
+}
+#at-import-dialog .at-import-title {display:grid;gap:2px;min-width:0;}
+#at-import-dialog .at-import-title strong {color:var(--esg-text-main);font-size:14px;font-weight:760;}
+#at-import-dialog .at-import-title small {color:var(--esg-text-muted);font-size:11px;}
+#at-import-dialog .at-btn {
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px;
+ width:auto!important;min-width:0!important;min-height:28px!important;height:auto!important;
+ padding:5px 10px!important;border-radius:6px!important;white-space:nowrap!important;
+ writing-mode:horizontal-tb!important;text-orientation:mixed!important;font:inherit!important;
+ font-size:12px!important;line-height:1.3!important;box-shadow:none!important;text-shadow:none!important;
+}
+#at-import-dialog .st-esg-secondary-action {
+ color:var(--esg-text-main)!important;border:1px solid var(--esg-border)!important;background:var(--esg-bg-secondary)!important;
+}
+#at-import-dialog .st-esg-secondary-action:hover {background:var(--esg-bg-hover)!important;}
+#at-import-dialog .at-import-close {flex:0 0 auto;}
+#at-import-dialog .at-import-body {display:grid;align-content:start;gap:9px;min-height:0;padding:12px 14px;overflow:auto;}
 #at-import-dialog .at-import-picker {
- display:flex!important;align-items:center!important;justify-content:center!important;gap:12px!important;
- width:100%!important;min-height:76px!important;height:auto!important;box-sizing:border-box!important;
- padding:16px!important;border:1px dashed var(--SmartThemeBorderColor,#9eb7aa)!important;
- border-radius:14px!important;background:var(--at-import-soft,#e4eee7)!important;
- color:var(--at-import-ink,#21594d)!important;font:inherit!important;font-weight:600!important;
- white-space:normal!important;writing-mode:horizontal-tb!important;cursor:pointer!important;
- box-shadow:none!important;transition:background .15s,border-color .15s,transform .15s;
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;
+ width:100%!important;min-height:66px!important;padding:10px 12px!important;
+ border:1px dashed var(--esg-border)!important;border-radius:8px!important;
+ color:var(--esg-text-main)!important;background:var(--esg-bg-secondary)!important;
+ text-align:left!important;white-space:normal!important;cursor:pointer!important;
+ transition:background-color 140ms ease,border-color 140ms ease,transform 100ms ease;
 }
 #at-import-dialog .at-import-picker:hover,#at-import-dialog .at-import-picker.at-dragover {
- background:var(--at-import-soft-hover,#d8e8de)!important;border-color:var(--SmartThemeQuoteColor,#6b9c89)!important;
+ border-color:var(--esg-primary)!important;background:var(--esg-bg-hover)!important;
 }
-#at-import-dialog .at-import-picker:active {transform:scale(.99);}
+#at-import-dialog .at-import-picker:active {transform:translateY(1px);}
 #at-import-dialog .at-import-file-icon {
  display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;
- border-radius:10px;background:var(--at-import-icon-bg,#cfe4d7);color:var(--at-import-ink,#21594d);
- font-size:24px;line-height:1;
+ border:1px solid var(--esg-border);border-radius:8px;color:var(--esg-text-main);background:var(--esg-bg-card);
+ font-size:15px;
 }
+#at-import-dialog .at-import-picker-text {display:grid;gap:3px;min-width:0;}
+#at-import-dialog .at-import-picker-text strong {color:var(--esg-text-main);font-size:12px;font-weight:700;}
+#at-import-dialog .at-import-picker-text small {color:var(--esg-text-muted);font-size:11px;font-weight:400;}
 #at-import-dialog .at-import-selected {
- box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid var(--SmartThemeBorderColor,currentColor);
- border-radius:12px;background:var(--SmartThemeBlurTintColor,transparent);font-size:.88em;
- overflow-wrap:anywhere;line-height:1.5;opacity:.85;
+ min-width:0;min-height:34px;padding:8px 10px;border:1px solid var(--esg-border);
+ border-radius:8px;color:var(--esg-text-muted);background:var(--esg-bg-main);
+ font-size:11px;line-height:1.45;overflow-wrap:anywhere;
 }
-#at-import-dialog .at-import-info {padding:2px 1px;}
-#at-import-dialog .at-import-preview {border-radius:12px;}
-#at-import-dialog > .at-btn:disabled {opacity:.45;cursor:not-allowed;}
-@media(prefers-color-scheme:dark){
- #at-import-dialog .at-import-picker {--at-import-soft:rgba(86,130,110,.2);--at-import-soft-hover:rgba(86,130,110,.3);--at-import-ink:var(--SmartThemeBodyColor,#eee);--at-import-icon-bg:rgba(120,170,145,.22);}
+#at-import-dialog .at-import-target-label {display:grid;gap:5px;color:var(--esg-text-main);font-size:11px;font-weight:650;}
+#at-import-dialog .at-import-target {
+ width:100%!important;min-width:0!important;min-height:34px!important;padding:6px 9px!important;
+ border:1px solid var(--esg-border)!important;border-radius:8px!important;
+ color:var(--esg-text-main)!important;background:var(--esg-bg-input)!important;font:inherit!important;font-size:12px!important;
+}
+#at-import-dialog .at-import-info {color:var(--esg-text-muted);font-size:11px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;}
+#at-import-dialog .at-import-preview {
+ min-width:0;min-height:0;max-height:30dvh;overflow:auto;margin:0;padding:9px 10px;
+ border:1px solid var(--esg-border);border-radius:8px;color:var(--esg-text-main);
+ background:var(--esg-bg-input);font:inherit;font-size:11px;line-height:1.5;
+ white-space:pre-wrap;overflow-wrap:anywhere;
+}
+#at-import-dialog .at-import-preview:empty {display:none;}
+#at-import-dialog .at-import-footer {
+ display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;
+ border-top:1px solid var(--esg-border);background:var(--esg-bg-card);
+}
+#at-import-dialog .at-import-confirm {
+ min-width:88px!important;min-height:32px!important;padding:6px 14px!important;
+ border:1px solid var(--esg-text-main)!important;border-radius:6px!important;
+ color:var(--esg-bg-card)!important;background:var(--esg-text-main)!important;font-weight:700!important;
+}
+#at-import-dialog .at-import-confirm:hover:not(:disabled) {background:var(--esg-bg-hover)!important;color:var(--esg-text-main)!important;}
+#at-import-dialog .at-import-confirm:disabled {opacity:.42;cursor:not-allowed;}
+@media(max-width:420px){
+ #at-import-dialog {width:calc(100vw - 20px)!important;max-height:88dvh!important;}
+ #at-import-dialog .at-import-head,#at-import-dialog .at-import-footer {padding-inline:11px;}
+ #at-import-dialog .at-import-body {padding:10px 11px;gap:8px;}
 }
