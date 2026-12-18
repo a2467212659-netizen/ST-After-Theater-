@@ -130,6 +130,28 @@ function settingsUI(){
  p.append(h,b);host.append(p);
 }
 let selectedFloor=null, floatingOpen=false, followLatest=true;
+const DOCK_KEY='stAfterTheater.dock.v1';
+let viewportCleanup=null;
+function viewportBox(){
+ const v=window.visualViewport;
+ return {x:v?.offsetLeft||0,y:v?.offsetTop||0,w:Math.max(1,v?.width||innerWidth),h:Math.max(1,v?.height||innerHeight)};
+}
+function readDock(){try{const d=JSON.parse(localStorage.getItem(DOCK_KEY)||'null');if(d&&['left','right'].includes(d.side)&&Number.isFinite(d.ratio))return {side:d.side,ratio:Math.max(0,Math.min(1,d.ratio))};}catch{}return {side:'right',ratio:.58};}
+let dock=readDock();
+function placeFloating(root,ball,win){
+ const v=viewportBox();
+ root.style.setProperty('--at-vx',v.x+'px');root.style.setProperty('--at-vy',v.y+'px');
+ root.style.setProperty('--at-vw',v.w+'px');root.style.setProperty('--at-vh',v.h+'px');
+ const margin=8,bw=ball.offsetWidth||48,bh=ball.offsetHeight||48;
+ const span=Math.max(0,v.h-bh-2*margin);
+ root.style.setProperty('--at-ball-x',(dock.side==='left'?0:Math.max(0,v.w-bw))+'px');
+ root.style.setProperty('--at-ball-y',(margin+span*dock.ratio)+'px');
+}
+function removeFloating(){
+ viewportCleanup?.();viewportCleanup=null;
+ document.getElementById('at-floating-root')?.remove();
+}
+
 function floatingUI(){
  let root=document.getElementById('at-floating-root');if(root)return root;
  root=el('div','at-floating-root');root.id='at-floating-root';
@@ -142,13 +164,17 @@ function floatingUI(){
  controls.append(floor,mode);
  const status=el('div','at-floating-status'),result=el('div','at-result'),actions=el('div','at-actions');
  win.append(head,controls,status,result,actions);root.append(ball,win);document.body.append(root);
- // Only the floating button is draggable; a tap opens the window.
- let drag=null,suppress=false;
- ball.addEventListener('pointerdown',e=>{if(e.button!==0)return;const b=ball.getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:b.left,top:b.top,moved:false};ball.setPointerCapture(e.pointerId);});
- ball.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>7)drag.moved=true;if(!drag.moved)return;root.style.setProperty('--at-ball-x',Math.max(4,Math.min(innerWidth-ball.offsetWidth-4,drag.left+dx))+'px');root.style.setProperty('--at-ball-y',Math.max(4,Math.min(innerHeight-ball.offsetHeight-4,drag.top+dy))+'px');});
- const finish=e=>{if(!drag||drag.id!==e.pointerId)return;suppress=drag.moved;drag=null;};
- ball.addEventListener('pointerup',finish);ball.addEventListener('pointercancel',finish);
- ball.addEventListener('click',e=>{if(suppress){suppress=false;e.stopImmediatePropagation();e.preventDefault();}},true);
+ // Keep the workspace in the visual viewport, including mobile keyboard/rotation.
+ let drag=null,suppressUntil=0;
+ const layout=()=>{if(!drag)placeFloating(root,ball,win);};
+ window.addEventListener('resize',layout);window.visualViewport?.addEventListener('resize',layout);window.visualViewport?.addEventListener('scroll',layout);
+ viewportCleanup=()=>{window.removeEventListener('resize',layout);window.visualViewport?.removeEventListener('resize',layout);window.visualViewport?.removeEventListener('scroll',layout);};
+ layout();
+ ball.addEventListener('pointerdown',e=>{if(e.button!==0)return;const b=ball.getBoundingClientRect(),v=viewportBox();drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:b.left-v.x,top:b.top-v.y,moved:false};root.classList.add('at-dragging');ball.setPointerCapture(e.pointerId);});
+ ball.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>7)drag.moved=true;if(!drag.moved)return;const v=viewportBox();root.style.setProperty('--at-ball-x',Math.max(0,Math.min(v.w-ball.offsetWidth,drag.left+dx))+'px');root.style.setProperty('--at-ball-y',Math.max(8,Math.min(v.h-ball.offsetHeight-8,drag.top+dy))+'px');});
+ const finish=e=>{if(!drag||drag.id!==e.pointerId)return;const moved=drag.moved;drag=null;root.classList.remove('at-dragging');if(moved){suppressUntil=performance.now()+400;const v=viewportBox(),b=ball.getBoundingClientRect();dock={side:b.left+b.width/2-v.x<v.w/2?'left':'right',ratio:Math.max(0,Math.min(1,(b.top-v.y-8)/Math.max(1,v.h-b.height-16)))};try{localStorage.setItem(DOCK_KEY,JSON.stringify(dock));}catch{}}layout();};
+ ball.addEventListener('pointerup',finish);ball.addEventListener('pointercancel',finish);ball.addEventListener('lostpointercapture',finish);
+ ball.addEventListener('click',e=>{if(performance.now()<suppressUntil){e.stopImmediatePropagation();e.preventDefault();}},true);
  return root;
 }
 function render(){
@@ -156,7 +182,7 @@ function render(){
  const c=ctx(),s=conf(),last=latest(c);
  document.querySelectorAll('#chat .at-unified-panel').forEach(n=>n.remove());
  const existing=document.getElementById('at-floating-root');
- if(!s.enabled||!chatKey(c)){existing?.remove();return;}
+ if(!s.enabled||!chatKey(c)){if(existing)removeFloating();return;}
  const root=floatingUI(),ball=root.querySelector('.at-floating-ball'),win=root.querySelector('.at-floating-window');
  ball.setAttribute('aria-expanded',String(floatingOpen));ball.classList.toggle('at-busy',busy);ball.textContent=busy?'生成中':'余韵';
  win.hidden=!floatingOpen;if(!floatingOpen)return;
@@ -189,6 +215,6 @@ function runPending(){const c=ctx(),p=pending;if(!p||!active)return;if(!conf().a
 function changed(){selectedFloor=null;followLatest=true;session++;pending=null;undo=null;lastPrompt='';clearTimeout(timer);controller?.abort();schedule();}
 function stopped(){pending=null;clearTimeout(timer);schedule();}
 function start(){if(observer)return;const c=ctx();if(!c?.eventSource)return;active=true;observer=new MutationObserver(schedule);const root=document.getElementById('chat');if(root)observer.observe(root,{childList:true,subtree:true,characterData:true});function on(name,fn){const type=c.eventTypes[name];if(type){c.eventSource.on(type,fn);events.push([c.eventSource,type,fn]);}}on('MESSAGE_RECEIVED',received);on('CHAT_CHANGED',changed);on('GENERATION_STOPPED',stopped);for(const n of ['GENERATION_STARTED','MESSAGE_SWIPED','MESSAGE_EDITED','MESSAGE_DELETED','MESSAGE_UPDATED','GENERATION_ENDED','MORE_MESSAGES_LOADED'])on(n,schedule);schedule();}
-export function onDisable(){active=false;session++;pending=null;controller?.abort();clearTimeout(timer);if(frame)cancelAnimationFrame(frame);frame=0;observer?.disconnect();observer=null;for(const [source,type,fn] of events)source.removeListener(type,fn);events=[];document.querySelectorAll('.at-unified-panel,#at-unified-settings,#at-floating-root').forEach(x=>x.remove());}
+export function onDisable(){removeFloating();active=false;session++;pending=null;controller?.abort();clearTimeout(timer);if(frame)cancelAnimationFrame(frame);frame=0;observer?.disconnect();observer=null;for(const [source,type,fn] of events)source.removeListener(type,fn);events=[];document.querySelectorAll('.at-unified-panel,#at-unified-settings,#at-floating-root').forEach(x=>x.remove());}
 export function onEnable(){start();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
