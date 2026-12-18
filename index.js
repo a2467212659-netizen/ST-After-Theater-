@@ -161,14 +161,24 @@ function readImportFile(file){
 function openImport(){
  if(document.getElementById('at-import-dialog'))return;
  const dlg=el('dialog','at-import-dialog');dlg.id='at-import-dialog';
- const head=el('div','at-import-head');head.append(el('strong','','导入 JSON / TXT'),button('关闭',()=>dlg.close()));
+ const head=el('div','at-import-head');
+ const title=el('div','at-import-title');
+ title.append(el('strong','','导入文件'),el('small','','组件库 · 自定义指令 · 预设提示词'));
+ const close=button('关闭',()=>dlg.close());close.classList.add('st-esg-secondary-action','at-import-close');
+ head.append(title,close);
  const input=el('input');input.type='file';input.accept='.json,.txt,application/json,text/plain';input.multiple=true;input.hidden=true;input.style.cssText='display:none!important;';
- const picker=button('选择 JSON / TXT 文件',()=>input.click());picker.classList.add('at-import-picker');
- const pickerIcon=el('span','at-import-file-icon','＋');picker.prepend(pickerIcon);
+ const body=el('div','at-import-body');
+ const picker=button('',()=>input.click());picker.classList.add('at-import-picker','st-esg-secondary-action');picker.setAttribute('aria-label','选择 JSON 或 TXT 文件');
+ const pickerIcon=el('span','at-import-file-icon');pickerIcon.innerHTML='<i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i>';
+ const pickerText=el('span','at-import-picker-text');
+ pickerText.append(el('strong','','选择 JSON / TXT 文件'),el('small','','支持 UTF-8 编码，可多选或拖放文件'));
+ picker.append(pickerIcon,pickerText);
  const selected=el('div','at-import-selected','尚未选择文件');
- const dest=el('select','text_pole');for(const [v,t] of [['library','添加到组件库（保留已有组件）'],['prompt','追加到自定义任务指令'],['presetText','追加到预设提示词']]){const o=el('option','',t);o.value=v;dest.append(o);}
- const info=el('div','at-import-info','支持 UTF-8 编码的 JSON / TXT，可多选文件');
- const previewBox=el('pre','at-import-preview');let staged=[],sequence=0;
+ const dest=el('select','text_pole at-import-target');for(const [v,t] of [['library','添加到组件库（保留已有组件）'],['prompt','追加到自定义任务指令'],['presetText','追加到预设提示词']]){const o=el('option','',t);o.value=v;dest.append(o);}
+ const targetLabel=el('label','at-import-target-label');targetLabel.append(el('span','','导入到'),dest);
+ const info=el('div','at-import-info','选择文件后会显示识别结果');
+ const previewBox=el('pre','at-import-preview');
+ let staged=[],sequence=0;
  const apply=button('确认导入',()=>{
   if(!staged.length||busy)return;
   const s=conf(),target=dest.value;
@@ -189,6 +199,7 @@ function openImport(){
   }else return;
   save();refreshImportFields();schedule();dlg.close();say('success','已导入 '+staged.length+' 项');
  });
+ apply.classList.add('st-esg-primary-action','at-import-confirm');
  apply.disabled=true;
  async function loadFiles(fileList){
   const seq=++sequence,files=[...fileList];staged=[];apply.disabled=true;previewBox.textContent='';
@@ -216,12 +227,13 @@ function openImport(){
  picker.addEventListener('dragover',e=>{e.preventDefault();picker.classList.add('at-dragover');});
  picker.addEventListener('dragleave',()=>picker.classList.remove('at-dragover'));
  picker.addEventListener('drop',e=>{e.preventDefault();picker.classList.remove('at-dragover');loadFiles(e.dataTransfer?.files||[]);});
- dlg.append(head,picker,selected,dest,info,previewBox,apply);
+ body.append(picker,selected,targetLabel,info,previewBox);
+ const footer=el('div','at-import-footer');footer.append(apply);
+ dlg.append(head,body,footer);
  document.body.append(input,dlg);
  dlg.addEventListener('close',()=>{sequence++;input.remove();dlg.remove();},{once:true});
  dlg.showModal();
 }
-
 function settingsUI(){
  const host=document.querySelector('#extensions_settings2,#extensions_settings');if(!host||document.getElementById('at-unified-settings'))return;
  const p=el('div','inline-drawer');p.id='at-unified-settings';const h=el('div','inline-drawer-toggle inline-drawer-header');h.append(el('b','','余韵 · 正文后小剧场'),el('div','inline-drawer-icon fa-solid fa-circle-chevron-down down'));const b=el('div','inline-drawer-content');b.style.display='none';
