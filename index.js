@@ -149,13 +149,25 @@ function refreshImportFields(){
  for(const key of ['prompt','presetText','componentId']){const n=p.querySelector('[data-at-setting="'+key+'"]');if(n)n.value=conf()[key]||'';}
  const lib=p.querySelector('.at-library-json');if(lib)lib.value=JSON.stringify(conf().components,null,2);
 }
+function readImportFile(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(String(reader.result??''));
+  reader.onerror=()=>reject(reader.error||new Error('文件读取失败'));
+  reader.onabort=()=>reject(new Error('读取已取消'));
+  reader.readAsText(file,'UTF-8');
+ });
+}
 function openImport(){
  if(document.getElementById('at-import-dialog'))return;
  const dlg=el('dialog','at-import-dialog');dlg.id='at-import-dialog';
  const head=el('div','at-import-head');head.append(el('strong','','导入 JSON / TXT'),button('关闭',()=>dlg.close()));
- const input=el('input','text_pole');input.type='file';input.accept='.json,.txt,application/json,text/plain';input.multiple=true;
+ const input=el('input');input.type='file';input.accept='.json,.txt,application/json,text/plain';input.multiple=true;input.hidden=true;input.style.cssText='display:none!important;';
+ const picker=button('选择 JSON / TXT 文件',()=>input.click());picker.classList.add('at-import-picker');
+ const pickerIcon=el('span','at-import-file-icon','＋');picker.prepend(pickerIcon);
+ const selected=el('div','at-import-selected','尚未选择文件');
  const dest=el('select','text_pole');for(const [v,t] of [['library','添加到组件库（保留已有组件）'],['prompt','追加到自定义任务指令'],['presetText','追加到预设提示词']]){const o=el('option','',t);o.value=v;dest.append(o);}
- const info=el('div','at-import-info','请选择 UTF-8 编码的 JSON 或 TXT 文件');
+ const info=el('div','at-import-info','支持 UTF-8 编码的 JSON / TXT，可多选文件');
  const previewBox=el('pre','at-import-preview');let staged=[],sequence=0;
  const apply=button('确认导入',()=>{
   if(!staged.length||busy)return;
@@ -178,26 +190,36 @@ function openImport(){
   save();refreshImportFields();schedule();dlg.close();say('success','已导入 '+staged.length+' 项');
  });
  apply.disabled=true;
- input.onchange=async()=>{
-  const seq=++sequence;staged=[];apply.disabled=true;previewBox.textContent='';info.textContent='正在读取…';
-  const files=[...input.files];const errors=[],items=[];
+ async function loadFiles(fileList){
+  const seq=++sequence,files=[...fileList];staged=[];apply.disabled=true;previewBox.textContent='';
+  if(!files.length)return;
+  selected.textContent=files.map(f=>f.name).join('、');
   if(files.length>30){info.textContent='一次最多选择 30 个文件';return;}
+  info.textContent='正在读取 '+files.length+' 个文件…';
+  const errors=[],items=[];let totalChars=0;
   for(const f of files){try{
+   if(!/\.(json|txt)$/i.test(f.name))throw Error('仅支持 JSON / TXT');
    if(f.size>2*1024*1024)throw Error('单个文件不得超过 2 MB');
-   const decoded=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
-   items.push(...parseImport(decoded,f.name));
-   if(items.length>500||items.reduce((n,x)=>n+x.prompt.length,0)>1000000)throw Error('导入内容超过上限');
+   const decoded=await readImportFile(f);
+   const parsed=parseImport(decoded,f.name);
+   totalChars+=parsed.reduce((n,x)=>n+x.prompt.length,0);
+   if(items.length+parsed.length>500||totalChars>1000000)throw Error('导入内容超过单次上限');
+   items.push(...parsed);
   }catch(e){errors.push(f.name+'：'+e.message);}}
   if(seq!==sequence||!dlg.isConnected)return;
-  if(items.length>500||items.reduce((n,x)=>n+x.prompt.length,0)>1000000){info.textContent='总导入内容过大，请分批导入';return;}
   staged=items;
-  info.textContent='识别 '+items.length+' 项'+(errors.length?'；以下文件未能导入：\n'+errors.join('\n'):'');
+  info.textContent='识别 '+items.length+' 项'+(errors.length?'；未能导入：\n'+errors.join('\n'):'');
   previewBox.textContent=items.map(x=>'【'+x.name+'】 '+x.scope+(x.binding?' / '+x.binding:'')+'\n'+x.prompt.slice(0,400)+(x.prompt.length>400?'…':'')).join('\n\n').slice(0,30000);
   apply.disabled=!items.length;
- };
- dlg.append(head,input,dest,info,previewBox,apply);
- dlg.addEventListener('close',()=>{sequence++;dlg.remove();},{once:true});
- document.body.append(dlg);dlg.showModal();
+ }
+ input.addEventListener('change',async()=>{const files=[...(input.files||[])];input.value='';await loadFiles(files);});
+ picker.addEventListener('dragover',e=>{e.preventDefault();picker.classList.add('at-dragover');});
+ picker.addEventListener('dragleave',()=>picker.classList.remove('at-dragover'));
+ picker.addEventListener('drop',e=>{e.preventDefault();picker.classList.remove('at-dragover');loadFiles(e.dataTransfer?.files||[]);});
+ dlg.append(head,picker,selected,dest,info,previewBox,apply);
+ document.body.append(input,dlg);
+ dlg.addEventListener('close',()=>{sequence++;input.remove();dlg.remove();},{once:true});
+ dlg.showModal();
 }
 
 function settingsUI(){
