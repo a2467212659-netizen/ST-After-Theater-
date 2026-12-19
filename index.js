@@ -4,9 +4,11 @@ import { readOpenAiStream } from './lib/stream-utils.js';
 import { stripConfiguredBlocks } from './lib/tag-rules.js';
 import { injectStatusbarText, normalizeStatusPlaceholder } from './lib/inject-utils.js';
 
+import { withApiRetries } from './lib/api-retry.js';
+import { applyAnchorInsertions } from './lib/anchor-insertion.js';
 const ID='stAfterTheaterUnified', STORE='stAfterTheater.v2';
 const modes={inner:'以角色第一人称写出未说出口的内心独白。',backstage:'从幕后视角演绎轻松花絮。',parallel:'创作与主线独立的假设分支。',comment:'以角色口吻评论本楼情节。',component:'按照组件任务指令生成所需组件。'};
-const defaults={enabled:true,auto:false,mode:'inner',provider:'host',url:'',key:'',model:'',stream:true,tokens:600,temperature:0.8,history:6,bodyTag:'content',exclude:'think\nstatus\nsummary\n水印',outputExclude:'think',prompt:'',components:[],componentId:'',normalizeMarker:false,worldbooks:'',presetText:''};
+const defaults={enabled:true,auto:false,mode:'inner',provider:'host',url:'',key:'',model:'',stream:true,retries:2,historyVisible:false,anchorPosition:'end',anchorText:'',tokens:600,temperature:0.8,history:6,bodyTag:'content',exclude:'think\nstatus\nsummary\n水印',outputExclude:'think',prompt:'',components:[],componentId:'',normalizeMarker:false,worldbooks:'',presetText:''};
 let active=true,busy=false,observer,frame=0,pending=null,timer=0,controller=null,preview='',runningKey='',undo=null,events=[],lastPrompt='',session=0;
 const ctx=()=>window.SillyTavern?.getContext?.();
 const conf=()=>{const c=ctx();if(!c?.extensionSettings)return {...defaults};const s=c.extensionSettings[ID]??={};for(const [k,v] of Object.entries(defaults))if(s[k]===undefined)s[k]=structuredClone(v);return s;};
@@ -38,15 +40,18 @@ async function buildMessages(c,i,s){
   rules.push('用户明确选中的世界书 '+book+'：\n'+entries.slice(0,16000));
  }
  const limit=Math.max(1,Math.min(40,Number(s.history)||6));
- const history=c.chat.slice(Math.max(0,i-limit+1),i+1).filter(x=>!x.is_system).map(x=>({role:x.is_user?'user':'assistant',content:x.is_user?stripConfiguredBlocks(x.mes,s.exclude).slice(-16000):project(x.mes,s).slice(-16000)})).filter(x=>x.content);
+ const history=(s.historyVisible?c.chat.slice(0,i+1).filter(x=>!x.is_system&&!x.extra?.[Symbol.for('ignore')]):c.chat.slice(Math.max(0,i-limit+1),i+1).filter(x=>!x.is_system)).map(x=>({role:x.is_user?'user':'assistant',content:x.is_user?stripConfiguredBlocks(x.mes,s.exclude).slice(-16000):project(x.mes,s).slice(-16000)})).filter(x=>x.content);
  return [{role:'system',content:rules.join('\n\n').slice(0,80000)},...history,{role:'user',content:'请围绕最后一条正文完成本次任务。仅输出小剧场或所要求的组件结果。'}];
 }
 function endpoint(s,models=false){const raw=models?normalizeModelsUrl(s.url):normalizeChatCompletionsUrl(s.url);if(!raw)throw Error('请填写独立 API 地址');const u=new URL(raw);if(u.username||u.password||!['https:','http:'].includes(u.protocol))throw Error('API 地址无效');if(u.protocol==='http:'&&!['localhost','127.0.0.1','[::1]'].includes(u.hostname))throw Error('远程 API 请使用 HTTPS');return u.href;}
 function headers(s){return {'Content-Type':'application/json',...(s.key?{Authorization:'Bearer '+s.key}:{})};}
 async function requestExternal(s,messages,signal,onDelta){
+ return withApiRetries(async ({attempt})=>{if(attempt)onDelta('');return requestExternalOnce(s,messages,signal,onDelta);},{maxRetries:s.retries,signal,onRetry:({retryNumber})=>say('warning','独立 API 正在重试 '+retryNumber)});
+}
+async function requestExternalOnce(s,messages,signal,onDelta){
  if(!s.model.trim())throw Error('请填写模型名称');
  const response=await fetch(endpoint(s),{method:'POST',headers:headers(s),credentials:'omit',redirect:'error',signal,body:JSON.stringify({model:s.model,messages,stream:!!s.stream,max_tokens:Math.max(64,Math.min(8192,Number(s.tokens)||600)),temperature:Math.max(0,Math.min(2,Number(s.temperature)||0))})});
- if(!response.ok)throw Error('独立 API 请求失败 HTTP '+response.status);
+ if(!response.ok)throw Object.assign(Error('独立 API 请求失败 HTTP '+response.status),{status:response.status,response});
  if(s.stream&&response.headers.get('content-type')?.includes('text/event-stream'))return readOpenAiStream(response,(_,text)=>onDelta(text));
  const data=await response.json();return data?.choices?.[0]?.message?.content||data?.choices?.[0]?.text||'';
 }
@@ -91,6 +96,9 @@ async function inject(i,mode){
    const close=new RegExp('</'+String(s.bodyTag||'content').replace(/[.*+?^$ {}()|[\]\\]/g,'\\$&')+'\\s*>','gi');
    const matches=[...before.matchAll(close)],cut=matches.length?matches.at(-1).index+matches.at(-1)[0].length:before.length;
    after=before.slice(0,cut)+'\n'+injectStatusbarText(before.slice(cut),entry.text,{mode:'replace'});
+  }else if(mode==='anchor'){
+   const result=applyAnchorInsertions(before,[{position:s.anchorPosition,anchor:s.anchorText,content:entry.text}]);
+   if(!result.applied.length)throw Error('未找到唯一有效锚点');after=result.text;
   }else after=injectStatusbarText(before,entry.text,{mode:'append'});
   if(s.normalizeMarker)after=normalizeStatusPlaceholder(after,true);
   if(!after||before===after)return;
@@ -242,7 +250,7 @@ function settingsUI(){
  const modelList=el('select','text_pole');modelList.hidden=true;modelList.onchange=()=>{conf().model=modelList.value;save();b.querySelector('[data-at-model]')?.setAttribute('value',modelList.value);};
  const modelField=[...b.querySelectorAll('.at-field input')].at(-1);if(modelField)modelField.dataset.atModel='1';
  b.append(button('获取模型列表',async()=>{try{const s=conf(),r=await fetch(endpoint(s,true),{headers:headers(s),credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('HTTP '+r.status);const ids=extractModelIds(await r.json());modelList.replaceChildren(...ids.map(id=>{const o=el('option','',id);o.value=id;return o;}));modelList.hidden=false;modelList.onchange=()=>{conf().model=modelList.value;if(modelField)modelField.value=modelList.value;save();};say('success','已取得 '+ids.length+' 个模型');}catch(e){say('error',e.message);}}),modelList);
- field(b,'独立 API 流式输出','stream','checkbox');field(b,'生成 Token 上限','tokens','number');field(b,'温度','temperature','number');field(b,'读取最近楼数（独立 API）','history','number');field(b,'正文标签名（留空读取全文）','bodyTag');field(b,'历史排除标签，每行一个','exclude','textarea');field(b,'生成结果排除标签','outputExclude','textarea');field(b,'自定义任务指令','prompt','textarea');field(b,'附加预设提示词（手动粘贴）','presetText','textarea');field(b,'选用的世界书名称，每行一个（读取未禁用条目）','worldbooks','textarea');field(b,'注入后统一文末 StatusPlaceHolderImpl 标记','normalizeMarker','checkbox');
+ field(b,'独立 API 流式输出','stream','checkbox');field(b,'独立 API 重试次数（0–10）','retries','number');field(b,'读取所有可见历史（独立 API）','historyVisible','checkbox');field(b,'锚点注入位置','anchorPosition','select',{start:'楼层开头',end:'楼层末尾',before:'锚点之前',after:'锚点之后'});field(b,'锚点原文（前后插入时填写）','anchorText','textarea');field(b,'生成 Token 上限','tokens','number');field(b,'温度','temperature','number');field(b,'读取最近楼数（独立 API）','history','number');field(b,'正文标签名（留空读取全文）','bodyTag');field(b,'历史排除标签，每行一个','exclude','textarea');field(b,'生成结果排除标签','outputExclude','textarea');field(b,'自定义任务指令','prompt','textarea');field(b,'附加预设提示词（手动粘贴）','presetText','textarea');field(b,'选用的世界书名称，每行一个（读取未禁用条目）','worldbooks','textarea');field(b,'注入后统一文末 StatusPlaceHolderImpl 标记','normalizeMarker','checkbox');
  const library=el('textarea','text_pole at-library-json');library.rows=5;library.value=JSON.stringify(conf().components,null,2);
  b.append(button('导入 JSON / TXT 文件',openImport),el('small','','组件库 JSON：每项包含 id、name、prompt、scope（global/character/preset）、binding。'),library,button('保存组件库',()=>{try{const a=JSON.parse(library.value);if(!Array.isArray(a)||a.some(x=>!x||typeof x.id!=='string'||typeof x.prompt!=='string'))throw Error('组件格式无效');conf().components=a;save();say('success','组件库已保存');}catch(e){say('error',e.message);}}));
  field(b,'当前组件 ID（留空不使用）','componentId');
@@ -325,7 +333,7 @@ function render(){
  if(i>=0&&(i===last||s.provider==='external')){const gen=button(entry?'重新生成':'生成小剧场',()=>generate(i));gen.disabled=busy||isGenerating();actions.append(gen);}
  if(running)actions.append(button('停止接收',()=>{controller?.abort();if(s.provider==='host')say('info','酒馆 API 已标记停止保存；主线生成控制仍由酒馆负责');}));
  if(entry){const del=button('删除小剧场',()=>{if(confirm('只删除小剧场，不删除正文？')){write(key,null);schedule();}});del.disabled=busy;actions.append(del);
-  if(i===last)for(const [label,mode] of [['追加到回复','append'],['替换同名标签','replace']]){const btn=button(label,()=>inject(i,mode));btn.disabled=busy||isGenerating();actions.append(btn);}
+  if(i===last)for(const [label,mode] of [['追加到回复','append'],['替换同名标签','replace'],['锚点注入','anchor']]){const btn=button(label,()=>inject(i,mode));btn.disabled=busy||isGenerating();actions.append(btn);}
  }
  if(undo?.key===key){const btn=button('撤销注入',undoInjection);btn.disabled=busy||isGenerating();actions.append(btn);}
 }
